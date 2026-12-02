@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    uses: fells-code/seamless-cli/.github/workflows/verify-conformance.yml@ab96e737efd945dc2c28f1872885cca8c4cc7e90 # v0.30.3
+    uses: fells-code/seamless-cli/.github/workflows/verify-conformance.yml@5cb40fec981b2f4d5e9e4e7eda35619054267c81 # v0.30.4
     with:
       server-ref: ${{ github.event.pull_request.head.sha }}
 
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: fells-code/seamless-cli
-          ref: e135a06cfc0952c0b656d0e467adf824ee939c87 # main
+          ref: 5cb40fec981b2f4d5e9e4e7eda35619054267c81 # v0.30.4
           path: seamless-cli
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
