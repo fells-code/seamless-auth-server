@@ -39,8 +39,8 @@ importers:
   packages/core:
     dependencies:
       '@seamless-auth/types':
-        specifier: ^0.40.0
-        version: 0.40.0
+        specifier: ^0.41.0
+        version: 0.41.0
       '@types/jsonwebtoken':
         specifier: ^9.0.10
         version: 9.0.10
@@ -159,8 +159,8 @@ importers:
         specifier: workspace:^
         version: link:../core
       '@seamless-auth/types':
-        specifier: ^0.40.0
-        version: 0.40.0
+        specifier: ^0.41.0
+        version: 0.41.0
       cookie:
         specifier: ^1.1.1
         version: 1.1.1
@@ -1116,8 +1116,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@seamless-auth/types@0.40.0':
-    resolution: {integrity: sha512-NpFVCWE0VSNrBK9M4yBxsloyQgGHXP6B8/QmDPxsFz48/qV6jcDqdUpuV4PAJslG9B9X+4BcnTSQzI+iPSRNsA==}
+  '@seamless-auth/types@0.41.0':
+    resolution: {integrity: sha512-1/hETcuRN0FsdTNrHEwAWLENKTIIQuvIQ+cAyKLppWor4ovIkP9mPuF0f52CMFnjyWCvBavmgmJZWeaQyQsZgA==}
     engines: {node: '>=22'}
 
   '@sinclair/typebox@0.27.10':
@@ -3736,7 +3736,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.60.4':
     optional: true
 
-  '@seamless-auth/types@0.40.0':
+  '@seamless-auth/types@0.41.0':
     dependencies:
       zod: 4.6.5
 

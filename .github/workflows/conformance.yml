@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: fells-code/seamless-cli
-          ref: ab96e737efd945dc2c28f1872885cca8c4cc7e90 # v0.30.3
+          ref: e135a06cfc0952c0b656d0e467adf824ee939c87 # main
           path: seamless-cli
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
