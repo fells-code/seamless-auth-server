@@ -1,5 +1,13 @@
 # @seamless-auth/nextjs
 
+## 0.11.1
+
+### Patch Changes
+
+- bfa9c8d: Depend on `@seamless-auth/types` `^0.41.0`, which reports the grant of each OIDC token request (contract version 4).
+- Updated dependencies [bfa9c8d]
+  - @seamless-auth/core@0.27.1
+
 ## 0.11.0
 
 ### Minor Changes
