@@ -56,4 +56,45 @@ describe("logoutHandler", () => {
       }),
     );
   });
+
+  it("clears the pre-auth cookie too, once when it shares a name", async () => {
+    const { logoutHandler } = await import("../dist/handlers/logout.js");
+    authFetchMock.mockResolvedValue({ ok: true, status: 200 });
+
+    await expect(
+      logoutHandler({ ...baseOptions, preAuthCookieName: "preauth" }),
+    ).resolves.toMatchObject({
+      clearCookies: ["access", "registration", "refresh", "preauth"],
+    });
+    await expect(
+      logoutHandler({ ...baseOptions, preAuthCookieName: "registration" }),
+    ).resolves.toMatchObject({
+      clearCookies: ["access", "registration", "refresh"],
+    });
+  });
+
+  it("only clears when there is no token to revoke", async () => {
+    const { logoutHandler } = await import("../dist/handlers/logout.js");
+
+    const result = await logoutHandler({
+      ...baseOptions,
+      authorization: undefined,
+    });
+
+    expect(authFetchMock).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      status: 204,
+      clearCookies: ["access", "registration", "refresh"],
+    });
+  });
+
+  it("still clears when the upstream logout fails", async () => {
+    const { logoutHandler } = await import("../dist/handlers/logout.js");
+    authFetchMock.mockResolvedValue({ ok: false, status: 502 });
+
+    await expect(logoutHandler(baseOptions)).resolves.toEqual({
+      status: 502,
+      clearCookies: ["access", "registration", "refresh"],
+    });
+  });
 });

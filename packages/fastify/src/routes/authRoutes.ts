@@ -396,6 +396,7 @@ export function registerAuthRoutes(
         accessCookieName: opts.accessCookieName,
         registrationCookieName: opts.registrationCookieName,
         refreshCookieName: opts.refreshCookieName,
+        preAuthCookieName: opts.preAuthCookieName,
         authorization: buildServiceAuthorization(req),
         serviceAuthorization: buildProxyServiceAuthorization(opts),
         forwardedClientIp: buildForwardedClientIp(req, opts.resolveClientIp),

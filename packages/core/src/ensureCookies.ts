@@ -369,7 +369,35 @@ async function refreshRequiredCookie(
   };
 }
 
+const LOGOUT_PATHS = new Set(["/logout", "/logout/all"]);
+
+function isLogout(input: EnsureCookiesInput): boolean {
+  if (input.method && input.method.toUpperCase() !== "DELETE") return false;
+
+  const path = input.path.split("?")[0].toLowerCase().replace(/\/+$/, "");
+  return LOGOUT_PATHS.has(path);
+}
+
 export async function ensureCookies(
+  input: EnsureCookiesInput,
+  opts: EnsureCookiesOptions,
+): Promise<EnsureCookiesResult> {
+  const result = await loadCookies(input, opts);
+
+  // Logout must always reach its handler, which clears the cookies. Refusing it
+  // because the access cookie failed verification, or a refresh failed, would
+  // leave the browser holding the very cookies the user asked to drop. The
+  // handler then has no token to revoke upstream and only clears.
+  if (result.type === "error" && isLogout(input)) {
+    return result.clearCookies
+      ? { type: "ok", clearCookies: result.clearCookies }
+      : { type: "ok" };
+  }
+
+  return result;
+}
+
+async function loadCookies(
   input: EnsureCookiesInput,
   opts: EnsureCookiesOptions,
 ): Promise<EnsureCookiesResult> {

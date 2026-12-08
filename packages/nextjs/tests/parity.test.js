@@ -387,6 +387,21 @@ describe("next.js and express adapters agree", () => {
       upstream(200, {}),
     ],
     [
+      "logout with a tampered access cookie still clears every session cookie",
+      { method: "delete", path: "/logout", cookie: "seamless-access=not-a-signed-cookie" },
+      upstream(200, {}),
+    ],
+    [
+      "me passes an upstream outage through instead of a 401",
+      { method: "get", path: "/users/me", cookie: accessCookie() },
+      upstream(503, { error: "unavailable" }),
+    ],
+    [
+      "me passes upstream rate limiting through instead of a 401",
+      { method: "get", path: "/users/me", cookie: accessCookie() },
+      upstream(429, { error: "rate_limited" }),
+    ],
+    [
       "deleting the account clears every session cookie",
       { method: "delete", path: "/users/delete", cookie: accessCookie() },
       upstream(200, { message: "User deleted" }),

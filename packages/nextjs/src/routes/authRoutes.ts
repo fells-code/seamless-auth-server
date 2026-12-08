@@ -138,6 +138,7 @@ const logoutRoutes: Route[] = (
       accessCookieName: opts.accessCookieName,
       registrationCookieName: opts.registrationCookieName,
       refreshCookieName: opts.refreshCookieName,
+      preAuthCookieName: opts.preAuthCookieName,
       authorization: buildServiceAuthorization(ctx),
       serviceAuthorization: buildProxyServiceAuthorization(opts),
       ...forwarded(ctx, opts),
