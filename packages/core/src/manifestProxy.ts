@@ -25,6 +25,7 @@ import {
   checkProxyIdentity,
   type QueryInput,
 } from "./proxyRequest.js";
+import { isJsonContentType, rawPassthroughHeaders } from "./rawHeaders.js";
 import type { AuthTransport } from "./transport.js";
 import { readPassthroughFailure } from "./upstreamError.js";
 import {
@@ -139,10 +140,6 @@ async function cookiesFor(
       route.issues === "session" ? opts.refreshCookieName : undefined,
     cookieDomain: opts.cookieDomain,
   });
-}
-
-function isJson(contentType: string | null | undefined) {
-  return !contentType || /\bjson\b/i.test(contentType);
 }
 
 /**
@@ -281,15 +278,17 @@ export async function handleManifestRoute(
     },
   );
 
-  if (upstream.ok && !isJson(upstream.headers?.get("content-type"))) {
-    const headers: Record<string, string> = {};
-
-    for (const name of ["content-type", "content-disposition", "cache-control"]) {
-      const value = upstream.headers.get(name);
-      if (value !== null) headers[name] = value;
-    }
-
-    return { status: upstream.status, raw: { headers, body: upstream.body } };
+  if (
+    upstream.ok &&
+    !isJsonContentType(upstream.headers?.get("content-type"))
+  ) {
+    return {
+      status: upstream.status,
+      raw: {
+        headers: rawPassthroughHeaders(upstream.headers),
+        body: upstream.body,
+      },
+    };
   }
 
   let data: unknown = await upstream.json();

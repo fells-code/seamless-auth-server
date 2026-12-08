@@ -162,7 +162,14 @@ describe("handleManifestRoute", () => {
 
     expect(result).toEqual({
       status: 200,
-      raw: { headers: { "content-type": "application/x-ndjson" }, body: null },
+      raw: {
+        headers: {
+          "content-type": "application/x-ndjson",
+          "content-disposition": "attachment",
+          "x-content-type-options": "nosniff",
+        },
+        body: null,
+      },
     });
   });
 

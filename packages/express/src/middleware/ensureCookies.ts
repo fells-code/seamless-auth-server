@@ -50,6 +50,11 @@ export interface EnsureCookiesMiddlewareOptions {
   manifestSource?: AdapterManifestSource;
 }
 
+const NO_STORE_HEADERS = {
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+};
+
 export function createEnsureCookiesMiddleware(
   opts: EnsureCookiesMiddlewareOptions,
 ) {
@@ -127,6 +132,11 @@ function applyMiddlewareResult(
   }
 
   if (result.type === "error") {
-    res.status(result.status ?? 401).json(failureBody(result));
+    // Can carry the Set-Cookie headers above, so it is no-store like every
+    // response applyResult writes.
+    res
+      .status(result.status ?? 401)
+      .set(NO_STORE_HEADERS)
+      .json(failureBody(result));
   }
 }

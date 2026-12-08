@@ -87,7 +87,22 @@ export interface ResponseAdapter {
   send(status: number, body: unknown): void;
   /** Sends an upstream response through unparsed, see {@link RawBody}. */
   sendRaw(status: number, raw: RawBody): void;
+  /**
+   * Sets a response header. Optional so an adapter written before it was added
+   * still compiles; every adapter in this repository implements it, and without
+   * it the response goes out without `no-store` and `nosniff`.
+   */
+  setHeader?(name: string, value: string): void;
 }
+
+/**
+ * Headers on every response a handler result produces. Each one may carry a
+ * session, a token or account data, none of which a shared cache should keep.
+ */
+const RESPONSE_HEADERS: Readonly<Record<string, string>> = {
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+};
 
 /**
  * An upstream body forwarded as bytes rather than parsed as JSON.
@@ -229,7 +244,8 @@ export function applyCookies(
 /**
  * Applies a handler result to a response.
  *
- * Cookies are written before the body.
+ * Cookies are written before the body, and every response is marked
+ * `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
  *
  * A failure carrying `errorBody` is the auth API's own body and goes out
  * untouched; callers read fields off it. A failure carrying `errorCode` is this
@@ -240,6 +256,10 @@ export function applyResult(
   adapter: ResponseAdapter,
   opts: ApplyResultOptions,
 ): void {
+  for (const [name, value] of Object.entries(RESPONSE_HEADERS)) {
+    adapter.setHeader?.(name, value);
+  }
+
   if (opts.transport !== "bearer") {
     applyCookies(result, adapter, opts);
   }

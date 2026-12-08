@@ -28,6 +28,7 @@ export class ResponseCollector {
   private status = 200;
   private body: unknown;
   private raw: RawBody | undefined;
+  private readonly headers: Record<string, string> = {};
 
   /** Forgets cookies queued under these names, so a later write replaces them. */
   dropCookies(names: string[]): void {
@@ -70,6 +71,10 @@ export class ResponseCollector {
       this.body = body;
     },
 
+    setHeader: (name, value) => {
+      this.headers[name.toLowerCase()] = value;
+    },
+
     sendRaw: (status, raw) => {
       this.status = status;
       this.raw = raw;
@@ -82,7 +87,10 @@ export class ResponseCollector {
   }
 
   toResponse(): Response {
-    const headers = new Headers({ "cache-control": "no-store" });
+    const headers = new Headers({
+      "cache-control": "no-store",
+      ...this.headers,
+    });
 
     for (const cookie of this.setCookies) {
       headers.append("set-cookie", cookie);
