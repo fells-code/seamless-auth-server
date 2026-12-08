@@ -43,12 +43,13 @@ function createPreAuthCookie(subject = "user-123") {
   return `seamless-ephemeral=${token}`;
 }
 
-function createApp() {
+function createApp(overrides = {}) {
   const app = express();
 
   app.use(
     "/auth",
     createSeamlessAuthServer({
+      ...overrides,
       fetchManifest: false,
       authServerUrl: "https://auth.example.com",
       cookieSecret: "cookie-secret-cookie-secret-cookie-secret",
@@ -87,6 +88,31 @@ describe("logout routes", () => {
           "x-seamless-service-token": expect.not.stringContaining(ACCESS_TOKEN),
         }),
       }),
+    );
+  });
+
+  it.each([
+    ["a tampered access cookie", "seamless-access=not-a-signed-cookie"],
+    ["no cookie at all", undefined],
+  ])("clears every auth cookie with %s, calling nothing upstream", async (_name, cookie) => {
+    let req = request(
+      createApp({ preAuthCookieName: "seamless-preauth" }),
+    ).delete("/auth/logout");
+    if (cookie) req = req.set("Cookie", cookie);
+    const res = await req;
+
+    expect(res.status).toBe(204);
+    expect(global.fetch).not.toHaveBeenCalled();
+    const cleared = (res.headers["set-cookie"] ?? []).map((header) =>
+      header.slice(0, header.indexOf("=")),
+    );
+    expect(cleared.sort()).toEqual(
+      [
+        "seamless-access",
+        "seamless-ephemeral",
+        "seamless-preauth",
+        "seamless-refresh",
+      ].sort(),
     );
   });
 

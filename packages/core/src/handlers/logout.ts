@@ -5,6 +5,8 @@ export interface LogoutOptions {
   accessCookieName: string;
   registrationCookieName: string;
   refreshCookieName: string;
+  /** Cleared too. Optional so existing callers keep compiling. */
+  preAuthCookieName?: string;
   authorization?: string;
   serviceAuthorization?: string;
   forwardedClientIp?: string;
@@ -26,6 +28,26 @@ function getLogoutPath(scope: LogoutScope) {
 export async function logoutHandler(
   opts: LogoutOptions,
 ): Promise<LogoutResult> {
+  // Every name the adapter may have set, so nothing outlives a logout. The
+  // pre-auth and registration names can be the same cookie.
+  const clearCookies = [
+    ...new Set(
+      [
+        opts.accessCookieName,
+        opts.registrationCookieName,
+        opts.refreshCookieName,
+        opts.preAuthCookieName,
+      ].filter((name): name is string => Boolean(name)),
+    ),
+  ];
+
+  // No access token reached the handler (no cookie, or one that failed
+  // verification), so there is no session this request can revoke. Clearing is
+  // all that is left to do.
+  if (!opts.authorization) {
+    return { status: 204, clearCookies };
+  }
+
   const scope = opts.scope ?? "all_sessions";
   const upstream = await authFetch(
     `${opts.authServerUrl}${getLogoutPath(scope)}`,
@@ -40,11 +62,7 @@ export async function logoutHandler(
 
   return {
     status: upstream.ok ? 204 : upstream.status,
-    clearCookies: [
-      opts.accessCookieName,
-      opts.registrationCookieName,
-      opts.refreshCookieName,
-    ],
+    clearCookies,
   };
 }
 

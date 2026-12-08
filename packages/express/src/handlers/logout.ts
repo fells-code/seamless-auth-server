@@ -21,6 +21,7 @@ export async function logout(
     accessCookieName: opts.accessCookieName!,
     registrationCookieName: opts.registrationCookieName!,
     refreshCookieName: opts.refreshCookieName!,
+    preAuthCookieName: opts.preAuthCookieName,
     authorization: buildServiceAuthorization(req, opts),
     serviceAuthorization: buildProxyServiceAuthorization(opts),
     forwardedClientIp: buildForwardedClientIp(req, opts.resolveClientIp),

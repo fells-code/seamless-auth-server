@@ -8,11 +8,13 @@ jest.unstable_mockModule("../dist/verifyCookieJwt.js", () => ({
   verifyCookieJwt: verifyCookieJwtMock,
 }));
 
-// A null session stands for the auth API refusing the token.
+// A null session stands for the auth API refusing the token; `{ outcome }`
+// stands for any other refresh outcome.
 jest.unstable_mockModule("../dist/refreshAccessToken.js", () => ({
   refreshAccessToken: refreshAccessTokenMock,
   refreshCookieSession: async (...args) => {
     const session = await refreshAccessTokenMock(...args);
+    if (session?.outcome) return session.outcome;
     return session ? { type: "session", session } : { type: "rejected" };
   },
 }));
@@ -438,6 +440,70 @@ describe("ensureCookies", () => {
 
     expect(result.type).toBe("error");
     expect(result.status).toBe(401);
+  });
+
+  it.each([
+    ["DELETE", "/logout"],
+    ["DELETE", "/logout/all"],
+    [undefined, "/LOGOUT/"],
+  ])("lets %s %s through with an invalid access cookie", async (method, path) => {
+    const { ensureCookies } = await import("../dist/ensureCookies.js");
+
+    verifyCookieJwtMock.mockReturnValue(null);
+
+    const result = await ensureCookies(
+      { method, path, cookies: { access: "invalid.jwt" } },
+      BASE_OPTS,
+    );
+
+    expect(result).toEqual({ type: "ok" });
+  });
+
+  it("lets logout through after a failed refresh, keeping the clears", async () => {
+    const { ensureCookies } = await import("../dist/ensureCookies.js");
+
+    refreshAccessTokenMock.mockResolvedValue(null);
+
+    const result = await ensureCookies(
+      { method: "DELETE", path: "/logout", cookies: { refresh: "bad.refresh.jwt" } },
+      BASE_OPTS,
+    );
+
+    expect(result).toEqual({
+      type: "ok",
+      clearCookies: ["access", "registration", "refresh"],
+    });
+  });
+
+  it.each([
+    ["an outage", { type: "unavailable" }, 502],
+    ["rate limiting", { type: "answered", status: 429, body: { error: "rate_limited" } }, 429],
+  ])("keeps the error and the cookies when logout's refresh fails on %s", async (_name, outcome, status) => {
+    const { ensureCookies } = await import("../dist/ensureCookies.js");
+
+    refreshAccessTokenMock.mockResolvedValue({ outcome });
+
+    const result = await ensureCookies(
+      { method: "DELETE", path: "/logout/all", cookies: { refresh: "refresh.jwt" } },
+      BASE_OPTS,
+    );
+
+    expect(result.type).toBe("error");
+    expect(result.status).toBe(status);
+    expect(result.clearCookies).toBeUndefined();
+  });
+
+  it("still refuses an invalid access cookie on a logout path for another method", async () => {
+    const { ensureCookies } = await import("../dist/ensureCookies.js");
+
+    verifyCookieJwtMock.mockReturnValue(null);
+
+    const result = await ensureCookies(
+      { method: "POST", path: "/logout", cookies: { access: "invalid.jwt" } },
+      BASE_OPTS,
+    );
+
+    expect(result.type).toBe("error");
   });
 
   it("requires the pre-auth cookie for magic-link continuation routes", async () => {

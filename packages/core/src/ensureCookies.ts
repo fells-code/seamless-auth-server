@@ -369,7 +369,38 @@ async function refreshRequiredCookie(
   };
 }
 
+const LOGOUT_PATHS = new Set(["/logout", "/logout/all"]);
+
+function isLogout(input: EnsureCookiesInput): boolean {
+  if (input.method && input.method.toUpperCase() !== "DELETE") return false;
+
+  const path = input.path.split("?")[0].toLowerCase().replace(/\/+$/, "");
+  return LOGOUT_PATHS.has(path);
+}
+
 export async function ensureCookies(
+  input: EnsureCookiesInput,
+  opts: EnsureCookiesOptions,
+): Promise<EnsureCookiesResult> {
+  const result = await loadCookies(input, opts);
+
+  // Logout must reach its handler, which clears the cookies, when the session is
+  // definitely gone: a missing or invalid access cookie, or a refresh the auth
+  // API rejected (all 401). Refusing it would leave the browser holding the very
+  // cookies the user asked to drop; the handler then has no token to revoke and
+  // only clears. A refresh that failed because the API was down or rate limited
+  // is not exempt: the session may still be live, so the error stands and the
+  // cookies stay for a retry that can revoke it.
+  if (result.type === "error" && result.status === 401 && isLogout(input)) {
+    return result.clearCookies
+      ? { type: "ok", clearCookies: result.clearCookies }
+      : { type: "ok" };
+  }
+
+  return result;
+}
+
+async function loadCookies(
   input: EnsureCookiesInput,
   opts: EnsureCookiesOptions,
 ): Promise<EnsureCookiesResult> {
