@@ -1,5 +1,45 @@
 # @seamless-auth/express
 
+## 0.28.0
+
+### Minor Changes
+
+- 66aa439: Check the auth server settings at startup and tighten the first-party token verifier.
+  
+  Breaking: an adapter now refuses to start when
+  
+  - `audience` is missing or empty, since an empty expected audience skipped the `aud` check on the signed sign-in responses;
+  - `authServerUrl` is not an http or https URL, or is plain http to a host other than loopback while `NODE_ENV` is `production` (outside production it warns);
+  - `cookieSecure` is `false` while `NODE_ENV` is `production`. That mode drops the `Secure` attribute and accepts placeholder secrets, so it stays for local HTTP development only.
+  
+  Only the literal loopback hosts `localhost`, `127.0.0.1` and `[::1]` count as loopback. A deployment that reaches the API by an internal name such as `http://auth-api:5312` must switch it to https before running with `NODE_ENV=production`; `next start` sets that value, so a local Next.js production build against a container needs https or a loopback URL too. The same `authServerUrl` and `audience` checks now run when `requireAuth`, `requireRole` and `requirePermission` are created in every adapter, and Express `createEnsureCookiesMiddleware` runs the full startup check.
+  
+  `assertAdapterConfig` and `assertAuthServerConfig` are exported from `@seamless-auth/core` for custom integrations.
+  
+  Access tokens and signed sign-in responses verified against the auth server's JWKS must now carry a `kid` header and an `exp` claim, and are checked with 5 seconds of clock tolerance, matching the resource server and the Go, Python and Rust adapters. The auth API already issues both, so no deployed token is affected. `verifySignedAuthResponse` returns `null` for an empty audience or auth server URL instead of verifying loosely.
+
+### Patch Changes
+
+- 0a7cc8e: Bound the bodies the adapters read and stop following redirects on their remaining fetches.
+  
+  - The console proxy in every adapter no longer follows a redirect (the API serves the console with redirects off) and refuses an upstream body over 10 MiB, answering 502 for either (an `opaqueredirect` response included). A `304` still passes through.
+  - OIDC discovery in the resource server no longer follows a redirect, and its 256 KiB cap is now enforced while reading rather than after the whole body is buffered.
+  - The Next.js adapter caps a JSON request body at 100 KiB while reading, so a chunked body that declares no length gets a 413 too.
+  - New `readCappedBytes`, `readCappedResponse` and `BodyTooLargeError` exports in `@seamless-auth/core` do this reading.
+  
+  The runtime adapter manifest is not signed, so it is now accepted only within limits the adapter can enforce on its own: it is fetched only over https or as plain http from `localhost`, `127.0.0.1` or `[::1]`, read up to 1 MiB, and used only when its `apiVersion` is a release (`x.y.z`) not older than the bundled copy's. A local stack that reaches the API by a container name over http now uses the bundled manifest. Otherwise the bundled manifest is used, as it already was when the fetch failed. `fetchManifest: false` still pins route handling to the installed version.
+- d8f0bb7: Mark every auth route response `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` in all adapters, not only Next.js. `applyResult` sets both through a new optional `setHeader` on `ResponseAdapter`, which the Express, Fastify and Next.js adapters implement. The Express and Fastify session middleware set both on the error it answers with too, since that response can carry rotated cookies.
+  
+  A route the adapter passes through as bytes (a CSV report or an NDJSON export) now keeps the upstream media type only when it is `text/csv`, `application/x-ndjson`, `application/ndjson` or `application/octet-stream`, rebuilt with at most its `charset`; anything else is sent as `application/octet-stream`. The body is always sent as `Content-Disposition: attachment`, keeping the upstream file name, and the upstream `Cache-Control` is no longer forwarded. `proxyRequest({ raw: true })` now parses a JSON answer, such as an error, instead of passing it through as bytes, matching the manifest routes.
+- 72fb8b6: `/users/me` passes an upstream 429 or 5xx (including the adapter's own `502 upstream_unavailable`) through with the auth API's body instead of answering 401, so a client no longer signs the user out during an outage or while rate limited. A 401 or a response with no user is still a 401.
+  
+  Logout always clears the session cookies. `DELETE /logout` and `DELETE /logout/all` now reach their handler when the access cookie is missing or fails verification, or the auth API rejects the silent refresh, and the handler clears the pre-auth cookie as well as the access, registration and refresh cookies, so a custom `preAuthCookieName` is no longer left behind. When no access token reaches the handler there is no session it can revoke, so it clears the cookies and answers 204 without calling the auth API. A silent refresh that fails because the auth API is down or rate limiting still answers with that error and keeps the cookies, since the session may be live and a retry can revoke it. `logoutHandler` takes an optional `preAuthCookieName`.
+- Updated dependencies [0a7cc8e]
+- Updated dependencies [d8f0bb7]
+- Updated dependencies [66aa439]
+- Updated dependencies [72fb8b6]
+  - @seamless-auth/core@0.28.0
+
 ## 0.27.0
 
 ### Minor Changes
