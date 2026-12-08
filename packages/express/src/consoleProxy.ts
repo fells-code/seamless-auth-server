@@ -36,8 +36,9 @@ function normalizeBasePath(basePath: string): string {
 }
 
 // Resolve the upstream URL and refuse anything that escapes the console subtree.
-// Express collapses literal `..` and `%2e%2e` dot-segments before routing, so those
-// never reach here. `new URL` does NOT decode `%2f`/`%5c`, so `..%2fadmin` stays a
+// Depending on the Express version, `%2e%2e` dot-segments may or may not be collapsed
+// before routing; when one reaches here, `new URL` resolves it and the prefix check
+// below rejects the escape. `new URL` does NOT decode `%2f`/`%5c`, so `..%2fadmin` stays a
 // single opaque segment that passes the prefix check yet decodes to a traversal at an
 // upstream that does decode it. Reject encoded path separators outright: legitimate
 // console asset paths and SPA client routes never contain one, so this has no false
