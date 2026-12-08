@@ -1,5 +1,5 @@
 ---
-"@seamless-auth/core": minor
+"@seamless-auth/core": patch
 "@seamless-auth/express": patch
 "@seamless-auth/fastify": patch
 "@seamless-auth/nextjs": patch
