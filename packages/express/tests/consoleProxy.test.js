@@ -111,10 +111,12 @@ describe("console proxy", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it("returns 404 for an Express-normalized dot-segment without fetching upstream", async () => {
+  it("refuses an encoded dot-segment without fetching upstream", async () => {
     const res = await request(createApp()).get("/console/%2e%2e/admin");
 
-    expect(res.status).toBe(404);
+    // Express 5.2 collapses the segment before routing (404); 5.3 routes it
+    // to the proxy, which rejects the escape (400).
+    expect([400, 404]).toContain(res.status);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
