@@ -1,5 +1,11 @@
 # @seamless-auth/core
 
+## 0.28.1
+
+### Patch Changes
+
+- 0f88e78: Syncs the bundled adapter manifest with the auth API's `main` (API 0.24.3), adding `GET /internal/metrics/lifetime` from API #653. A manifest fetch that fails at startup no longer hides that route from an adapter.
+
 ## 0.28.0
 
 ### Minor Changes
