@@ -97,8 +97,12 @@ export function createEnsureCookiesHook(
     }
 
     if (result.type === "error") {
+      // Can carry the Set-Cookie headers above, so it is no-store like every
+      // response applyResult writes.
       return reply
         .status(result.status ?? 401)
+        .header("cache-control", "no-store")
+        .header("x-content-type-options", "nosniff")
         .send(failureBody(result));
     }
 

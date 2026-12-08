@@ -12,11 +12,27 @@ const RAW_CONTENT_TYPES = new Set([
 
 const FALLBACK_CONTENT_TYPE = "application/octet-stream";
 
-function allowedContentType(value: string | null): string {
-  if (!value) return FALLBACK_CONTENT_TYPE;
+/** Whether an upstream body is JSON. A missing type is read as JSON, the API's default. */
+export function isJsonContentType(
+  contentType: string | null | undefined,
+): boolean {
+  return !contentType || /\bjson\b/i.test(contentType);
+}
 
-  const mediaType = value.split(";")[0].trim().toLowerCase();
-  return RAW_CONTENT_TYPES.has(mediaType) ? value : FALLBACK_CONTENT_TYPE;
+// Rebuilt from the media type and a charset rather than forwarded: a value such
+// as "text/csv, text/html" (two upstream headers joined) passes a check on its
+// first type while a browser acts on the last.
+function allowedContentType(value: string | null): string {
+  if (!value || value.includes(",")) return FALLBACK_CONTENT_TYPE;
+
+  const [type, ...params] = value.split(";");
+  const mediaType = type.trim().toLowerCase();
+  if (!RAW_CONTENT_TYPES.has(mediaType)) return FALLBACK_CONTENT_TYPE;
+
+  const charset = params
+    .map((param) => param.trim().toLowerCase())
+    .find((param) => /^charset=[a-z0-9_-]+$/.test(param));
+  return charset ? `${mediaType}; ${charset}` : mediaType;
 }
 
 function attachmentDisposition(value: string | null): string {
@@ -35,7 +51,9 @@ function attachmentDisposition(value: string | null): string {
  * allow-list refused. Caching is left to `applyResult`, which marks every
  * response `no-store`.
  */
-export function rawPassthroughHeaders(upstream: Headers): Record<string, string> {
+export function rawPassthroughHeaders(
+  upstream: Headers,
+): Record<string, string> {
   return {
     "content-type": allowedContentType(upstream.get("content-type")),
     "content-disposition": attachmentDisposition(

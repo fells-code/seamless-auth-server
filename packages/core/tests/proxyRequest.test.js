@@ -265,6 +265,58 @@ describe("proxyRequest raw passthrough", () => {
     });
   });
 
+  it("keeps the charset and drops other parameters from an allowed type", async () => {
+    authFetchMock.mockResolvedValueOnce(
+      new Response("a\n", {
+        status: 200,
+        headers: { "content-type": 'text/csv; charset=UTF-8; header="x"' },
+      }),
+    );
+
+    const result = await proxyRequest({
+      authServerUrl: "https://auth.example.com",
+      path: "admin/reports/authentication-coverage",
+      method: "GET",
+      raw: true,
+    });
+
+    expect(result.raw.headers["content-type"]).toBe("text/csv; charset=utf-8");
+  });
+
+  it("refuses a type list joined from two upstream headers", async () => {
+    const headers = new Headers();
+    headers.append("content-type", "text/csv");
+    headers.append("content-type", "text/html");
+    authFetchMock.mockResolvedValueOnce(new Response("x", { status: 200, headers }));
+
+    const result = await proxyRequest({
+      authServerUrl: "https://auth.example.com",
+      path: "admin/reports/authentication-coverage",
+      method: "GET",
+      raw: true,
+    });
+
+    expect(result.raw.headers["content-type"]).toBe("application/octet-stream");
+  });
+
+  it("parses a JSON error from a download route instead of passing it through", async () => {
+    authFetchMock.mockResolvedValueOnce(
+      new Response('{"error":"forbidden"}', {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await proxyRequest({
+      authServerUrl: "https://auth.example.com",
+      path: "admin/reports/authentication-coverage",
+      method: "GET",
+      raw: true,
+    });
+
+    expect(result).toEqual({ status: 403, body: { error: "forbidden" } });
+  });
+
   it("still parses JSON when raw is not asked for", async () => {
     authFetchMock.mockResolvedValueOnce(
       new Response('{"ok":true}', { status: 200 }),

@@ -1,6 +1,6 @@
 import type { AppliableResult } from "./applyResult.js";
 import { authFetch, type AuthFetchOptions } from "./authFetch.js";
-import { rawPassthroughHeaders } from "./rawHeaders.js";
+import { isJsonContentType, rawPassthroughHeaders } from "./rawHeaders.js";
 import type { AuthTransport } from "./transport.js";
 import { extractBearerToken } from "./verifyAccessToken.js";
 
@@ -175,10 +175,15 @@ export async function proxyRequest(
     },
   );
 
-  if (opts.raw) {
+  // A JSON answer, including the errors the auth API sends, stays JSON so the
+  // client can read it; only a download is passed through as bytes.
+  if (opts.raw && !isJsonContentType(upstream.headers.get("content-type"))) {
     return {
       status: upstream.status,
-      raw: { headers: rawPassthroughHeaders(upstream.headers), body: upstream.body },
+      raw: {
+        headers: rawPassthroughHeaders(upstream.headers),
+        body: upstream.body,
+      },
     };
   }
 
