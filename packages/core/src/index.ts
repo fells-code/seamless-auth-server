@@ -47,6 +47,7 @@ export * from "./transport.js";
 export * from "./applyResult.js";
 export * from "./pathParam.js";
 export * from "./proxyRequest.js";
+export * from "./readCapped.js";
 export * from "./result.js";
 export * from "./upstreamSession.js";
 export * from "./redaction.js";

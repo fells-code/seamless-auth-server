@@ -55,7 +55,12 @@ const refreshCookie = () =>
 function call(path, { method = "GET", headers = {}, body, options } = {}) {
   const handlers = createSeamlessAuthHandler({ ...OPTIONS, ...options });
   return handlers[method](
-    new Request(`http://localhost${path}`, { method, headers, body }),
+    new Request(`http://localhost${path}`, {
+      method,
+      headers,
+      body,
+      ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
+    }),
   );
 }
 
@@ -175,6 +180,25 @@ describe("createSeamlessAuthHandler", () => {
 
       expect(res.status).toBe(413);
       expect(await res.json()).toEqual({ error: "payload_too_large" });
+    });
+
+    it("answers 413 for a chunked body over 100kb that declares no length", async () => {
+      const big = new TextEncoder().encode(
+        JSON.stringify({ identifier: "x".repeat(101 * 1024) }),
+      );
+      const res = await call("/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(big);
+            controller.close();
+          },
+        }),
+      });
+
+      expect(res.status).toBe(413);
+      expect(global.fetch).not.toHaveBeenCalled();
     });
 
     // The transport header gets it past the content-type gate (#256), so this

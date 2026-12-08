@@ -330,6 +330,50 @@ describe("discovery", () => {
     ).toHaveLength(1);
   });
 
+  it("does not follow a redirect from discovery", async () => {
+    const issuer = nextIssuer();
+    const calls = mockProvider(issuer, () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://elsewhere.example.test/.well-known/openid-configuration" },
+      }),
+    );
+    const server = createResourceServer({
+      issuer,
+      audience: "https://api.example.test",
+    });
+
+    expect(await server.verify(await sign(issuer))).toBeNull();
+    expect(global.fetch.mock.calls[0][1].redirect).toBe("manual");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("refuses an oversized discovery document that declares no length", async () => {
+    const issuer = nextIssuer();
+    mockProvider(issuer, () => {
+      const doc = JSON.stringify({
+        issuer,
+        jwks_uri: `${issuer}/jwks`,
+        padding: "x".repeat(300 * 1024),
+      });
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(doc));
+            controller.close();
+          },
+        }),
+        { status: 200 },
+      );
+    });
+    const server = createResourceServer({
+      issuer,
+      audience: "https://api.example.test",
+    });
+
+    expect(await server.verify(await sign(issuer))).toBeNull();
+  });
+
   it("refuses a discovery document for a different issuer", async () => {
     const issuer = nextIssuer();
     mockProvider(issuer, () =>

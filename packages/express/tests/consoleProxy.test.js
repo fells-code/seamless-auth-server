@@ -7,18 +7,7 @@ const { createSeamlessConsoleProxy } = await import("../dist/index.js");
 const AUTH_SERVER_URL = "https://auth.example.com";
 
 function createUpstreamResponse(status, body, headers = {}) {
-  const encoded = typeof body === "string" ? Buffer.from(body) : body;
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: new Headers(headers),
-    body: encoded ? {} : null,
-    arrayBuffer: async () =>
-      encoded.buffer.slice(
-        encoded.byteOffset,
-        encoded.byteOffset + encoded.byteLength,
-      ),
-  };
+  return new Response(body ?? null, { status, headers });
 }
 
 function createApp() {

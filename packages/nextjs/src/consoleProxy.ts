@@ -1,3 +1,5 @@
+import { readCappedResponse } from "@seamless-auth/core";
+
 import type { RouteHandler } from "./handler.js";
 
 export type SeamlessConsoleProxyOptions = {
@@ -17,6 +19,13 @@ export interface SeamlessConsoleProxyHandlers {
   GET: RouteHandler;
   HEAD: RouteHandler;
 }
+
+// Not followed: the API serves the console with redirects off, so a redirect
+// means something else answered, and the app would serve its page on its own
+// origin. The size cap bounds what one request can make the app buffer; the
+// console's largest asset is well under it.
+const MAX_CONSOLE_BYTES = 10 * 1024 * 1024;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 const FORWARDED_RESPONSE_HEADERS = [
   "content-type",
@@ -165,10 +174,16 @@ export function createSeamlessConsoleProxy(
     try {
       response = await fetch(upstream, {
         method: request.method,
+        redirect: "manual",
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
     } catch {
       return jsonError(502, "Console upstream unreachable");
+    }
+
+    if (REDIRECT_STATUSES.has(response.status)) {
+      await response.body?.cancel().catch(() => undefined);
+      return jsonError(502, "Console upstream redirected");
     }
 
     const headers = new Headers();
@@ -187,14 +202,24 @@ export function createSeamlessConsoleProxy(
 
     // A body is read in full rather than streamed through: the upstream fetch
     // is bound by a timeout, and a stream would outlive it.
-    const body =
-      request.method === "HEAD" ||
-      !response.body ||
-      NULL_BODY_STATUSES.has(response.status)
-        ? null
-        : await response.arrayBuffer();
+    let body: Uint8Array | null = null;
+    if (
+      request.method !== "HEAD" &&
+      response.body &&
+      !NULL_BODY_STATUSES.has(response.status)
+    ) {
+      try {
+        body = await readCappedResponse(response, MAX_CONSOLE_BYTES);
+      } catch {
+        return jsonError(502, "Console upstream response refused");
+      }
+    }
 
-    return new Response(body, { status: response.status, headers });
+    // readCappedResponse allocates a fresh ArrayBuffer, which BodyInit needs.
+    return new Response(body as Uint8Array<ArrayBuffer> | null, {
+      status: response.status,
+      headers,
+    });
   }
 
   return { GET: handle, HEAD: handle };

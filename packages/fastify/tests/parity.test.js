@@ -1077,18 +1077,7 @@ describe("both adapters carry the opener's credential on magic link verify", () 
 });
 
 function consoleUpstream(status, body, headers = {}) {
-  const encoded = Buffer.from(body);
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: new Headers(headers),
-    body: {},
-    arrayBuffer: async () =>
-      encoded.buffer.slice(
-        encoded.byteOffset,
-        encoded.byteOffset + encoded.byteLength,
-      ),
-  };
+  return new Response(body, { status, headers });
 }
 
 const SECURITY_HEADERS = ["content-security-policy", "x-frame-options", "x-content-type-options"];
@@ -1553,7 +1542,7 @@ describe("fastify and express agree on routes served from the manifest", () => {
   it("follows a route only the live manifest knows", async () => {
     const routes = {
       "GET /.well-known/seamless-adapter.json": () =>
-        upstream(200, {
+        Response.json({
           schemaVersion: 1,
           apiVersion: "9.9.9",
           session: {},

@@ -8,18 +8,7 @@ const { seamlessConsoleProxy } = await import("../dist/index.js");
 const AUTH_SERVER_URL = "https://auth.example.com";
 
 function createUpstreamResponse(status, body, headers = {}) {
-  const encoded = typeof body === "string" ? Buffer.from(body) : body;
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: new Headers(headers),
-    body: encoded ? {} : null,
-    arrayBuffer: async () =>
-      encoded.buffer.slice(
-        encoded.byteOffset,
-        encoded.byteOffset + encoded.byteLength,
-      ),
-  };
+  return new Response(body ?? null, { status, headers });
 }
 
 function asset(body = "console.js()") {
@@ -60,6 +49,29 @@ describe("console proxy", () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  it.each([
+    [
+      "does not follow a redirect",
+      () => createUpstreamResponse(302, null, { location: "https://elsewhere.example.com/" }),
+    ],
+    [
+      "refuses a body over the size cap",
+      () => createUpstreamResponse(200, "x".repeat(10 * 1024 * 1024 + 1)),
+    ],
+  ])("%s", async (_label, respond) => {
+    global.fetch.mockImplementation(async () => respond());
+    const app = Fastify();
+    await app.register(seamlessConsoleProxy, {
+      prefix: "/console",
+      authServerUrl: AUTH_SERVER_URL,
+    });
+
+    const res = await inject(app, { method: "GET", url: "/console/assets/x.js" });
+
+    expect(res.statusCode).toBe(502);
+    expect(global.fetch.mock.calls[0][1].redirect).toBe("manual");
   });
 
   it("serves the SPA shell at the prefix root, with or without a trailing slash", async () => {

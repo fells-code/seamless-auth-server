@@ -222,6 +222,67 @@ describe("createAdapterManifestSource", () => {
     await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
   });
 
+  it("keeps the bundled copy over a fetched manifest for an older API", async () => {
+    global.fetch = jest.fn(async () =>
+      Response.json({ ...BUNDLED_ADAPTER_MANIFEST, apiVersion: "0.1.0" }),
+    );
+    const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+    await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+  });
+
+  it("keeps the bundled copy when the fetched apiVersion is not a version", async () => {
+    global.fetch = jest.fn(async () =>
+      Response.json({ ...manifest, apiVersion: "latest" }),
+    );
+    const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+    await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+  });
+
+  it("refuses a manifest body over the size cap", async () => {
+    global.fetch = jest.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ ...manifest, padding: "x".repeat(1024 * 1024) }),
+          { headers: { "content-type": "application/json" } },
+        ),
+    );
+    const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+    await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+  });
+
+  describe("over plain http", () => {
+    const originalEnv = process.env.NODE_ENV;
+
+    afterEach(() => {
+      process.env.NODE_ENV = originalEnv;
+    });
+
+    it("never fetches from a non-loopback host in production", async () => {
+      process.env.NODE_ENV = "production";
+      global.fetch = jest.fn(async () => Response.json(manifest));
+      const source = createAdapterManifestSource({
+        authServerUrl: "http://auth.internal",
+      });
+
+      await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a loopback host in production", "http://localhost:5312", "production"],
+      ["any host outside production", "http://auth-api:5312", "development"],
+    ])("fetches from %s", async (_name, authServerUrl, env) => {
+      process.env.NODE_ENV = env;
+      global.fetch = jest.fn(async () => Response.json(manifest));
+      const source = createAdapterManifestSource({ authServerUrl });
+
+      await expect(source.get()).resolves.toEqual(manifest);
+    });
+  });
+
   it("never fetches when fetching is turned off", async () => {
     global.fetch = jest.fn();
     const source = createAdapterManifestSource({

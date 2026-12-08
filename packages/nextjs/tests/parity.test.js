@@ -1270,6 +1270,33 @@ describe("next.js and express console proxies agree", () => {
     expect(expressResult.security).toEqual(expected);
   });
 
+  it.each([
+    [
+      "a redirect is not followed",
+      () =>
+        consoleUpstream(302, null, { location: "https://elsewhere.example.com/" }),
+      502,
+    ],
+    [
+      "a body over the size cap is refused",
+      () =>
+        consoleUpstream(200, "x".repeat(10 * 1024 * 1024 + 1), {
+          "content-type": "application/javascript",
+        }),
+      502,
+    ],
+    ["a 304 passes through", () => consoleUpstream(304, null, { etag: '"abc"' }), 304],
+  ])("%s", async (_label, respondUpstream, status) => {
+    const { next, express: expressResult } = await bothConsoleAdapters(
+      { method: "get", path: "/console/assets/x.js" },
+      async () => respondUpstream(),
+    );
+
+    expect(next.status).toBe(status);
+    expect(expressResult.status).toBe(status);
+    expect(global.fetch.mock.calls[0][1].redirect).toBe("manual");
+  });
+
   // Express and the URL parser normalize dot-segments at different points, so
   // the status each answers with differs. What has to hold on both is that
   // nothing outside the console subtree is ever requested upstream.
@@ -1530,7 +1557,7 @@ describe("next and express agree on routes served from the manifest", () => {
       },
       {
         "GET /.well-known/seamless-adapter.json": () =>
-          upstream(200, {
+          Response.json({
             schemaVersion: 1,
             apiVersion: "9.9.9",
             session: {},
