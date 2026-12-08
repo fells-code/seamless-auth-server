@@ -18,6 +18,7 @@ async function createSignedAuthResponse(subject = "user-123") {
   const token = await new SignJWT({ sub: subject, typ: "ephemeral" })
     .setProtectedHeader({ alg: "RS256", kid: "test-key" })
     .setIssuer("https://auth.example.com")
+    .setAudience("https://auth.example.com")
     .setSubject(subject)
     .setExpirationTime("5m")
     .sign(privateKey);
@@ -60,6 +61,7 @@ describe("loginHandler", () => {
       { body: { identifier: "user@example.com", passkeyAvailable: true } },
       {
         authServerUrl: "https://auth.example.com",
+        audience: "https://auth.example.com",
         preAuthCookieName: "preauth",
       },
     );

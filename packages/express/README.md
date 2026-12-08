@@ -259,7 +259,12 @@ sessions and service tokens.
 A known placeholder is refused the same way: `dev-only-cookie-signing-key-replace-me`,
 `GRAB_FROM_SEAMLESS_AUTH_PORTAL_DEV`, or any value containing `replace-me`. Anyone who has read the
 example can forge sessions with one. The router accepts a placeholder only with
-`cookieSecure: false`, the local HTTP development mode.
+`cookieSecure: false`, the local HTTP development mode. The insecure mode is itself refused when `NODE_ENV` is `production`.
+
+`authServerUrl` must be https. Plain http is accepted for a loopback host
+(`localhost`, `127.0.0.1`, `[::1]`), and for any other host only outside
+production, with a warning. `audience` must be set; an empty one would accept
+tokens minted for any audience.
 
 The length check also applies to the `cookieSecret` given to `requireAuth`, which throws when the guard is
 constructed, and to `getSeamlessUser`, which validates through `@seamless-auth/core`.

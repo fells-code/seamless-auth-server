@@ -49,7 +49,12 @@ Both are checked at registration, so a
 weak secret fails at startup rather than on the first request. A known
 placeholder (`dev-only-cookie-signing-key-replace-me`,
 `GRAB_FROM_SEAMLESS_AUTH_PORTAL_DEV`, or anything containing `replace-me`) is
-refused too, unless `cookieSecure` is `false` for local HTTP development.
+refused too, unless `cookieSecure` is `false` for local HTTP development. The insecure mode is itself refused when `NODE_ENV` is `production`.
+
+`authServerUrl` must be https. Plain http is accepted for a loopback host
+(`localhost`, `127.0.0.1`, `[::1]`), and for any other host only outside
+production, with a warning. `audience` must be set; an empty one would accept
+tokens minted for any audience.
 
 ## Guarding your own routes
 

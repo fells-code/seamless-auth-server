@@ -1,11 +1,15 @@
+import { jest } from "@jest/globals";
 import {
   MIN_SECRET_LENGTH,
+  assertAdapterConfig,
+  assertAuthServerConfig,
   assertSecretStrength,
   assertSecrets,
   createServiceToken,
   ensureCookies,
   getSeamlessUser,
   refreshAccessToken,
+  setSeamlessLogger,
 } from "../dist/index.js";
 
 const STRONG_COOKIE_SECRET = "cookie-secret-cookie-secret-cookie-secret";
@@ -195,5 +199,96 @@ describe("placeholder secrets", () => {
         cookieSecure: false,
       }),
     ).toThrow(/at least 32 characters/);
+  });
+});
+
+describe("startup configuration", () => {
+  const originalEnv = process.env.NODE_ENV;
+  const AUTH = "https://auth.example.com";
+  const CONFIG = {
+    authServerUrl: AUTH,
+    audience: AUTH,
+    cookieSecret: STRONG_COOKIE_SECRET,
+    serviceSecret: STRONG_SERVICE_SECRET,
+  };
+  let warn;
+
+  beforeEach(() => {
+    warn = jest.fn();
+    setSeamlessLogger({ warn, error: jest.fn() });
+  });
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalEnv;
+    setSeamlessLogger(undefined);
+  });
+
+  it("accepts an https auth server with an audience", () => {
+    process.env.NODE_ENV = "production";
+    expect(() => assertAdapterConfig(CONFIG)).not.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "http://localhost:5312",
+    "http://127.0.0.1:5312",
+    "http://[::1]:5312",
+    "http://api.localhost:5312",
+  ])("accepts loopback %s over http, even in production", (authServerUrl) => {
+    process.env.NODE_ENV = "production";
+    expect(() =>
+      assertAuthServerConfig({ authServerUrl, audience: authServerUrl }),
+    ).not.toThrow();
+  });
+
+  it("refuses a non-loopback http auth server in production", () => {
+    process.env.NODE_ENV = "production";
+    expect(() =>
+      assertAdapterConfig({ ...CONFIG, authServerUrl: "http://auth-api:5312" }),
+    ).toThrow(/authServerUrl must be https/);
+  });
+
+  it("warns about a non-loopback http auth server outside production", () => {
+    process.env.NODE_ENV = "development";
+    expect(() =>
+      assertAdapterConfig({ ...CONFIG, authServerUrl: "http://auth-api:5312" }),
+    ).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/plain http/));
+  });
+
+  it.each([undefined, "", "not a url", "ftp://auth.example.com"])(
+    "refuses authServerUrl %p",
+    (authServerUrl) => {
+      expect(() => assertAdapterConfig({ ...CONFIG, authServerUrl })).toThrow(
+        /authServerUrl/,
+      );
+    },
+  );
+
+  it.each([undefined, "", "   ", 42])("refuses audience %p", (audience) => {
+    expect(() => assertAdapterConfig({ ...CONFIG, audience })).toThrow(
+      /Missing audience/,
+    );
+  });
+
+  it("refuses cookieSecure: false in production", () => {
+    process.env.NODE_ENV = "production";
+    expect(() => assertAdapterConfig({ ...CONFIG, cookieSecure: false })).toThrow(
+      /cookieSecure: false is refused/,
+    );
+    expect(() =>
+      assertSecrets({
+        cookieSecret: "dev-only-cookie-signing-key-replace-me",
+        serviceSecret: "GRAB_FROM_SEAMLESS_AUTH_PORTAL_DEV",
+        cookieSecure: false,
+      }),
+    ).toThrow(/cookieSecure: false is refused/);
+  });
+
+  it("allows cookieSecure: false outside production", () => {
+    process.env.NODE_ENV = "development";
+    expect(() =>
+      assertAdapterConfig({ ...CONFIG, cookieSecure: false }),
+    ).not.toThrow();
   });
 });

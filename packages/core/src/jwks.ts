@@ -1,5 +1,17 @@
-import { createRemoteJWKSet, errors, jwtVerify } from "jose";
+import {
+  createRemoteJWKSet,
+  decodeProtectedHeader,
+  errors,
+  jwtVerify,
+} from "jose";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
+
+/**
+ * Clock skew accepted on `exp`, `nbf` and `iat`. The resource server and the Go,
+ * Python and Rust adapters use the same value, so a token near expiry gets the
+ * same answer from each.
+ */
+export const CLOCK_TOLERANCE_SECONDS = 5;
 
 // jose caches keys and applies a refetch cooldown per JWKS instance, so the instance
 // must outlive a single call. Memoize per JWKS URL (one per auth server, so the map
@@ -29,12 +41,25 @@ export function getAuthServerJwks(
  * keys this way), the cached key fails every signature until the cache expires.
  * `reload()` ignores jose's cooldown, so the cooldown is checked here: a stream
  * of bad signatures costs at most one JWKS fetch per cooldown window.
+ *
+ * Every token the auth server signs names its key and expires, so a token
+ * without a `kid` or an `exp` is refused, matching the resource server.
  */
 export async function verifyWithAuthServerJwks(
   token: string,
   authServerUrl: string,
-  options: JWTVerifyOptions,
+  verifyOptions: JWTVerifyOptions,
 ): Promise<JWTPayload> {
+  const header = decodeProtectedHeader(token);
+  if (typeof header.kid !== "string" || !header.kid) {
+    throw new errors.JWSInvalid("token header has no kid");
+  }
+
+  const options: JWTVerifyOptions = {
+    clockTolerance: CLOCK_TOLERANCE_SECONDS,
+    ...verifyOptions,
+    requiredClaims: ["exp", ...(verifyOptions.requiredClaims ?? [])],
+  };
   const jwks = getAuthServerJwks(authServerUrl);
 
   try {

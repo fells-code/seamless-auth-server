@@ -8,7 +8,7 @@ import type {
 import {
   type AdapterManifestSource,
   applyExternalDelivery,
-  assertSecrets,
+  assertAdapterConfig,
   createAdapterManifestSource,
   DEV_JWKS_KID,
   handleManifestRoute,
@@ -80,7 +80,7 @@ function resolveOptions(opts: SeamlessAuthServerOptions): ResolvedOptions {
 export const seamlessAuth: FastifyPluginAsync<
   SeamlessAuthServerOptions
 > = async (fastify, opts) => {
-  assertSecrets(opts);
+  assertAdapterConfig(opts);
   warnOnDevJwksKid(opts.jwksKid);
 
   const resolved = resolveOptions(opts);

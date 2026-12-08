@@ -21,6 +21,7 @@ async function sign(claims, issuer = AUTH) {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "RS256", kid: "register-key" })
     .setIssuer(issuer)
+    .setAudience(AUTH)
     .setSubject(claims.sub)
     .setExpirationTime("5m")
     .sign(privateKey);
@@ -48,7 +49,11 @@ async function registered(claims = { sub: "user-123", typ: "ephemeral" }) {
   };
 }
 
-const OPTS = { authServerUrl: AUTH, registrationCookieName: "registration" };
+const OPTS = {
+  authServerUrl: AUTH,
+  audience: AUTH,
+  registrationCookieName: "registration",
+};
 
 describe("registerHandler", () => {
   const originalFetch = global.fetch;
