@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
+  assertAuthServerConfig,
   assertSecretStrength,
   authenticateRequest,
   authorizePermissions,
@@ -97,6 +98,8 @@ export function requireAuth(opts: RequireAuthOptions) {
       "requireAuth: authServerUrl and audience are required to verify access tokens",
     );
   }
+
+  assertAuthServerConfig({ authServerUrl, audience });
 
   const bearer = { authServerUrl, audience, authServerIssuer };
 

@@ -13,7 +13,7 @@ import {
   ClientIpResolver,
 } from "../internal/buildForwardedClientIp.js";
 import { buildForwardedUserAgent } from "../internal/buildForwardedUserAgent.js";
-import { assertSecrets } from "../internal/validateSecrets.js";
+import { assertAdapterConfig } from "../internal/validateSecrets.js";
 import { applyCookies, type CookieSameSite } from "@seamless-auth/core";
 import { expressResponseAdapter } from "../internal/respond.js";
 import { transportOf } from "../internal/transport.js";
@@ -53,7 +53,7 @@ export interface EnsureCookiesMiddlewareOptions {
 export function createEnsureCookiesMiddleware(
   opts: EnsureCookiesMiddlewareOptions,
 ) {
-  assertSecrets(opts);
+  assertAdapterConfig(opts);
 
   return async function ensureCookiesMiddleware(
     req: Request,

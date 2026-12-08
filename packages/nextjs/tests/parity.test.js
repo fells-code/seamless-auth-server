@@ -941,6 +941,28 @@ describe("both adapters refuse a placeholder secret at startup", () => {
   });
 });
 
+describe("both adapters check the auth server settings at startup", () => {
+  const originalEnv = process.env.NODE_ENV;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  it.each([
+    ["an empty audience", { audience: "" }, /Missing audience/],
+    [
+      "a plain http auth server in production",
+      { authServerUrl: "http://auth.example.com" },
+      /authServerUrl must be https/,
+    ],
+    ["insecure mode in production", { cookieSecure: false }, /cookieSecure: false is refused/],
+  ])("refuses %s", (_name, overrides, error) => {
+    process.env.NODE_ENV = "production";
+    expect(() => createSeamlessAuthHandler({ ...OPTIONS, ...overrides })).toThrow(error);
+    expect(() => buildExpress(overrides)).toThrow(error);
+  });
+});
+
 // Verify forwards the pre-auth credential of the browser that opens the link so
 // the auth API can recognise the device that asked for it. A missing or bad one
 // never turns into a 401: the link itself is the credential.

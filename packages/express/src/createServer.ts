@@ -45,7 +45,7 @@ import {
   buildProxyServiceAuthorization,
 } from "./internal/buildAuthorization.js";
 import {
-  assertSecrets,
+  assertAdapterConfig,
   DEV_JWKS_KID,
   warnOnDevJwksKid,
 } from "./internal/validateSecrets.js";
@@ -229,7 +229,7 @@ function clientErrorStatus(err: unknown): number | null {
 export function createSeamlessAuthServer(
   opts: SeamlessAuthServerOptions,
 ): Router {
-  assertSecrets(opts);
+  assertAdapterConfig(opts);
   warnOnDevJwksKid(opts.jwksKid);
 
   const r = express.Router();

@@ -154,6 +154,51 @@ describe("verifyAccessToken", () => {
     await expect(verifyAccessToken(token, "", server)).resolves.toBeNull();
   });
 
+  it("rejects a token whose header names no kid", async () => {
+    const server = nextServer();
+    mockJwks(server);
+    const token = await new SignJWT(ACCESS_CLAIMS)
+      .setProtectedHeader({ alg: "RS256" })
+      .setIssuer(server)
+      .setAudience(server)
+      .setExpirationTime("5m")
+      .sign(privateKey);
+
+    await expect(verifyAccessToken(token, server, server)).resolves.toBeNull();
+  });
+
+  it("rejects a token with no exp", async () => {
+    const server = nextServer();
+    mockJwks(server);
+    const token = await new SignJWT(ACCESS_CLAIMS)
+      .setProtectedHeader({ alg: "RS256", kid: "k1" })
+      .setIssuer(server)
+      .setAudience(server)
+      .sign(privateKey);
+
+    await expect(verifyAccessToken(token, server, server)).resolves.toBeNull();
+  });
+
+  it("accepts 5 seconds of clock skew on exp, and no more", async () => {
+    const server = nextServer();
+    mockJwks(server);
+    const now = Math.floor(Date.now() / 1000);
+    const expiringAt = (exp) =>
+      new SignJWT(ACCESS_CLAIMS)
+        .setProtectedHeader({ alg: "RS256", kid: "k1" })
+        .setIssuer(server)
+        .setAudience(server)
+        .setExpirationTime(exp)
+        .sign(privateKey);
+
+    await expect(
+      verifyAccessToken(await expiringAt(now - 3), server, server),
+    ).resolves.toMatchObject(ACCESS_CLAIMS);
+    await expect(
+      verifyAccessToken(await expiringAt(now - 30), server, server),
+    ).resolves.toBeNull();
+  });
+
   it("rejects garbage without touching the network", async () => {
     const server = nextServer();
     global.fetch = jest.fn();

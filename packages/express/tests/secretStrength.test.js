@@ -165,3 +165,31 @@ describe("jwksKid default", () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 });
+
+describe("auth server settings outside the router", () => {
+  const originalEnv = process.env.NODE_ENV;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  it("refuses a plain http auth server in production in the guard and the cookie middleware", () => {
+    process.env.NODE_ENV = "production";
+    const insecure = { authServerUrl: "http://auth.internal" };
+
+    expect(() =>
+      requireAuth({ cookieSecret: STRONG_COOKIE_SECRET, ...GUARD_AUTH, ...insecure }),
+    ).toThrow(/authServerUrl must be https/);
+    expect(() =>
+      createEnsureCookiesMiddleware(middlewareOptions(insecure)),
+    ).toThrow(/authServerUrl must be https/);
+  });
+
+  it("refuses insecure mode in production in the cookie middleware", () => {
+    process.env.NODE_ENV = "production";
+
+    expect(() =>
+      createEnsureCookiesMiddleware(middlewareOptions({ cookieSecure: false })),
+    ).toThrow(/cookieSecure: false is refused/);
+  });
+});

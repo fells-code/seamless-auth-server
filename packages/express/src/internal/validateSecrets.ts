@@ -1,5 +1,6 @@
 export {
   MIN_SECRET_LENGTH,
+  assertAdapterConfig,
   assertSecretStrength,
   assertSecrets,
 } from "@seamless-auth/core";

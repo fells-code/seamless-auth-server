@@ -79,6 +79,25 @@ describe("verifySignedAuthResponse", () => {
     expect(payload).toBeNull();
   });
 
+  it("returns null for an empty audience instead of skipping the check", async () => {
+    const { token, jwk } = await createSignedToken("app-a");
+    mockJwks(jwk);
+    setSeamlessLogger({ warn: jest.fn(), error: jest.fn() });
+
+    const { verifySignedAuthResponse } = await import(
+      "../dist/verifySignedAuthResponse.js"
+    );
+
+    try {
+      await expect(
+        verifySignedAuthResponse(token, AUTH_SERVER_URL, ""),
+      ).resolves.toBeNull();
+      expect(global.fetch).not.toHaveBeenCalled();
+    } finally {
+      setSeamlessLogger(undefined);
+    }
+  });
+
   describe("when the auth server changes its key under the same kid", () => {
     let serverCount = 0;
     let now;

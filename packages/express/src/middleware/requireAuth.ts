@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import {
+  assertAuthServerConfig,
   assertSecretStrength,
   authenticateRequest,
   checkOrigin,
@@ -101,6 +102,8 @@ export function requireAuth(opts: RequireAuthOptions) {
       "requireAuth: authServerUrl and audience are required to verify access tokens",
     );
   }
+
+  assertAuthServerConfig({ authServerUrl, audience });
 
   const bearer = { authServerUrl, audience, authServerIssuer };
 

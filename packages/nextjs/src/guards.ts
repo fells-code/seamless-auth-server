@@ -1,4 +1,5 @@
 import {
+  assertAuthServerConfig,
   assertSecretStrength,
   authenticateRequest,
   authorizePermissions,
@@ -79,6 +80,8 @@ function prepare(name: string, opts: SeamlessGuardOptions) {
       `${name}: authServerUrl and audience are required to verify access tokens`,
     );
   }
+
+  assertAuthServerConfig(opts);
 
   const cookieName = opts.accessCookieName ?? "seamless-access";
   const bearer = {

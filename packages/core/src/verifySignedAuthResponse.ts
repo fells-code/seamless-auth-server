@@ -15,6 +15,15 @@ export async function verifySignedAuthResponse<T = any>(
   audience: string,
   authServerIssuer?: string,
 ): Promise<T | null> {
+  // jose skips the claim check for an empty expected value, which would turn a
+  // blank audience into "any audience". Refuse rather than verify loosely.
+  if (!authServerUrl || !audience) {
+    getSeamlessLogger().error(
+      "[SeamlessAuth] Cannot verify a signed auth response without authServerUrl and audience.",
+    );
+    return null;
+  }
+
   try {
     const payload = await verifyWithAuthServerJwks(token, authServerUrl, {
       algorithms: ["RS256"],

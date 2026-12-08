@@ -3,7 +3,7 @@ import {
   type AdapterManifestSource,
   type AppliableResult,
   applyCookies,
-  assertSecrets,
+  assertAdapterConfig,
   AUTH_TRANSPORT_HEADER,
   checkContentType,
   checkOrigin,
@@ -109,7 +109,7 @@ function warnOnDevJwksKid(jwksKid: string | undefined): void {
 export function createSeamlessAuthHandler(
   options: SeamlessAuthHandlerOptions,
 ): SeamlessAuthRouteHandlers {
-  assertSecrets(options);
+  assertAdapterConfig(options);
   warnOnDevJwksKid(options.jwksKid);
   warnOnNoClientIp(options);
 

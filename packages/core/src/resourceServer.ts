@@ -10,6 +10,7 @@ import {
 import type { JSONWebKeySet, JWTPayload, JWTVerifyGetKey } from "jose";
 
 import type { GuardRejection } from "./guards.js";
+import { CLOCK_TOLERANCE_SECONDS } from "./jwks.js";
 import {
   INSUFFICIENT_PERMISSION,
   meetsPermissionRequirement,
@@ -133,7 +134,6 @@ type KeySet = JWTVerifyGetKey &
     Pick<ReturnType<typeof createRemoteJWKSet>, "coolingDown" | "reload">
   >;
 
-const CLOCK_SKEW_SECONDS = 5;
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_DISCOVERY_BYTES = 256 * 1024;
 const DISCOVERY_RETRY_MS = 5000;
@@ -379,7 +379,7 @@ export function createResourceServer(
       audience,
       typ: ACCESS_TOKEN_TYP,
       requiredClaims: ["exp"],
-      clockTolerance: CLOCK_SKEW_SECONDS,
+      clockTolerance: CLOCK_TOLERANCE_SECONDS,
       currentDate: currentDate(),
     };
 
