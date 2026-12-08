@@ -86,8 +86,10 @@ export function assertSecrets(
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+// Literal names only. A `*.localhost` name is resolved by the system resolver,
+// which on many hosts sends it to DNS rather than pinning it to loopback.
 function isLoopbackHost(hostname: string): boolean {
-  return LOOPBACK_HOSTS.has(hostname) || hostname.endsWith(".localhost");
+  return LOOPBACK_HOSTS.has(hostname);
 }
 
 /**

@@ -54,8 +54,11 @@ refused too, unless `cookieSecure` is `false` for local HTTP development. The in
 
 `authServerUrl` must be https. Plain http is accepted for a loopback host
 (`localhost`, `127.0.0.1`, `[::1]`), and for any other host only outside
-production, with a warning. `audience` must be set; an empty one would accept
-tokens minted for any audience.
+production, with a warning. A service that reaches the API by an internal name
+(`http://auth-api:5312`) must use https once `NODE_ENV` is `production`, and
+`next start` sets it. `audience` must be set; an empty one would accept tokens
+minted for any audience. `requireAuth` and the other guards run the same
+`authServerUrl` and `audience` checks when they are created.
 
 The adapter signs cookies with `jsonwebtoken`, so the route needs the Node.js
 runtime. That is the default; do not set `export const runtime = "edge"`.

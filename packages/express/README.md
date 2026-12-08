@@ -263,8 +263,11 @@ example can forge sessions with one. The router accepts a placeholder only with
 
 `authServerUrl` must be https. Plain http is accepted for a loopback host
 (`localhost`, `127.0.0.1`, `[::1]`), and for any other host only outside
-production, with a warning. `audience` must be set; an empty one would accept
-tokens minted for any audience.
+production, with a warning. A service that reaches the API by an internal name
+(`http://auth-api:5312`) must use https once `NODE_ENV` is `production`, and
+`next start` sets it. `audience` must be set; an empty one would accept tokens
+minted for any audience. `requireAuth` and the other guards run the same
+`authServerUrl` and `audience` checks when they are created.
 
 The length check also applies to the `cookieSecret` given to `requireAuth`, which throws when the guard is
 constructed, and to `getSeamlessUser`, which validates through `@seamless-auth/core`.

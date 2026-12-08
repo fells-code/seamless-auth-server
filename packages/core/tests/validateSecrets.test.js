@@ -233,7 +233,6 @@ describe("startup configuration", () => {
     "http://localhost:5312",
     "http://127.0.0.1:5312",
     "http://[::1]:5312",
-    "http://api.localhost:5312",
   ])("accepts loopback %s over http, even in production", (authServerUrl) => {
     process.env.NODE_ENV = "production";
     expect(() =>
@@ -241,11 +240,16 @@ describe("startup configuration", () => {
     ).not.toThrow();
   });
 
-  it("refuses a non-loopback http auth server in production", () => {
+  it.each([
+    "http://auth-api:5312",
+    "http://api.localhost:5312",
+    "http://localhost@evil.example.com",
+    "http://127.0.0.2:5312",
+  ])("refuses non-loopback %s over http in production", (authServerUrl) => {
     process.env.NODE_ENV = "production";
-    expect(() =>
-      assertAdapterConfig({ ...CONFIG, authServerUrl: "http://auth-api:5312" }),
-    ).toThrow(/authServerUrl must be https/);
+    expect(() => assertAdapterConfig({ ...CONFIG, authServerUrl })).toThrow(
+      /authServerUrl must be https/,
+    );
   });
 
   it("warns about a non-loopback http auth server outside production", () => {
