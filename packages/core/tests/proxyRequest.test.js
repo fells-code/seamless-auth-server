@@ -229,8 +229,40 @@ describe("proxyRequest raw passthrough", () => {
     expect(result.raw.headers).toEqual({
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": 'attachment; filename="r.csv"',
+      "x-content-type-options": "nosniff",
     });
     expect(await new Response(result.raw.body).text()).toBe("a,b\r\n1,2\r\n");
+  });
+
+  it.each([
+    ["text/html; charset=utf-8"],
+    ["image/svg+xml"],
+    ["application/javascript"],
+    [null],
+  ])("serves upstream type %p as an opaque download", async (type) => {
+    authFetchMock.mockResolvedValueOnce(
+      new Response("<script>x</script>", {
+        status: 200,
+        headers: {
+          ...(type ? { "content-type": type } : {}),
+          "content-disposition": 'inline; filename="r.html"',
+          "cache-control": "public, max-age=3600",
+        },
+      }),
+    );
+
+    const result = await proxyRequest({
+      authServerUrl: "https://auth.example.com",
+      path: "admin/reports/authentication-coverage",
+      method: "GET",
+      raw: true,
+    });
+
+    expect(result.raw.headers).toEqual({
+      "content-type": "application/octet-stream",
+      "content-disposition": 'attachment; filename="r.html"',
+      "x-content-type-options": "nosniff",
+    });
   });
 
   it("still parses JSON when raw is not asked for", async () => {

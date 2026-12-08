@@ -8,7 +8,7 @@ const { applyCookies, applyResult, resolveCookieSameSite, signSessionCookie } =
 const SECRET = "cookie-secret-cookie-secret-cookie-secret";
 
 function recorder() {
-  const calls = { set: [], cleared: [], sent: [], raw: [] };
+  const calls = { set: [], cleared: [], sent: [], raw: [], headers: {} };
 
   return {
     calls,
@@ -16,6 +16,9 @@ function recorder() {
     clearCookie: (c) => calls.cleared.push(c),
     send: (status, body) => calls.sent.push({ status, body }),
     sendRaw: (status, raw) => calls.raw.push({ status, raw }),
+    setHeader: (name, value) => {
+      calls.headers[name] = value;
+    },
   };
 }
 
@@ -100,6 +103,33 @@ describe("applyResult success", () => {
     applyResult({ status: 204 }, adapter, { cookieSecret: SECRET });
 
     expect(adapter.calls.sent).toEqual([{ status: 204, body: undefined }]);
+  });
+});
+
+describe("response headers", () => {
+  it.each([
+    ["a success", { status: 200, body: { ok: true } }],
+    ["a failure", { status: 401, errorCode: "unauthorized" }],
+    ["a passthrough", { status: 200, raw: { headers: {}, body: null } }],
+  ])("marks %s no-store and nosniff", (_name, result) => {
+    const adapter = recorder();
+
+    applyResult(result, adapter, { cookieSecret: SECRET });
+
+    expect(adapter.calls.headers).toEqual({
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
+  it("still answers through an adapter without setHeader", () => {
+    const { setHeader: _setHeader, ...adapter } = recorder();
+
+    applyResult({ status: 200, body: { ok: true } }, adapter, {
+      cookieSecret: SECRET,
+    });
+
+    expect(adapter.calls.sent).toEqual([{ status: 200, body: { ok: true } }]);
   });
 });
 

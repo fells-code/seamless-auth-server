@@ -25,6 +25,7 @@ import {
   checkProxyIdentity,
   type QueryInput,
 } from "./proxyRequest.js";
+import { rawPassthroughHeaders } from "./rawHeaders.js";
 import type { AuthTransport } from "./transport.js";
 import { readPassthroughFailure } from "./upstreamError.js";
 import {
@@ -282,14 +283,13 @@ export async function handleManifestRoute(
   );
 
   if (upstream.ok && !isJson(upstream.headers?.get("content-type"))) {
-    const headers: Record<string, string> = {};
-
-    for (const name of ["content-type", "content-disposition", "cache-control"]) {
-      const value = upstream.headers.get(name);
-      if (value !== null) headers[name] = value;
-    }
-
-    return { status: upstream.status, raw: { headers, body: upstream.body } };
+    return {
+      status: upstream.status,
+      raw: {
+        headers: rawPassthroughHeaders(upstream.headers),
+        body: upstream.body,
+      },
+    };
   }
 
   let data: unknown = await upstream.json();

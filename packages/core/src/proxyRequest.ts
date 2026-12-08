@@ -1,5 +1,6 @@
 import type { AppliableResult } from "./applyResult.js";
 import { authFetch, type AuthFetchOptions } from "./authFetch.js";
+import { rawPassthroughHeaders } from "./rawHeaders.js";
 import type { AuthTransport } from "./transport.js";
 import { extractBearerToken } from "./verifyAccessToken.js";
 
@@ -151,21 +152,6 @@ export interface ProxyRequestOptions {
   raw?: boolean;
 }
 
-// Only what describes the body. Hop-by-hop and length headers are left to the adapter's
-// framework, which re-chunks the stream anyway.
-const RAW_HEADERS = ["content-type", "content-disposition", "cache-control"];
-
-function pickRawHeaders(headers: Headers): Record<string, string> {
-  const picked: Record<string, string> = {};
-
-  for (const name of RAW_HEADERS) {
-    const value = headers.get(name);
-    if (value !== null) picked[name] = value;
-  }
-
-  return picked;
-}
-
 /**
  * Forwards a request to the auth API and returns its status and body unchanged.
  *
@@ -192,7 +178,7 @@ export async function proxyRequest(
   if (opts.raw) {
     return {
       status: upstream.status,
-      raw: { headers: pickRawHeaders(upstream.headers), body: upstream.body },
+      raw: { headers: rawPassthroughHeaders(upstream.headers), body: upstream.body },
     };
   }
 

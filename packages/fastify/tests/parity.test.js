@@ -1362,6 +1362,8 @@ async function viaFastifyRaw({ method, path, cookie }) {
       text: res.body,
       contentType: res.headers["content-type"],
       disposition: res.headers["content-disposition"],
+      cacheControl: res.headers["cache-control"],
+      nosniff: res.headers["x-content-type-options"],
     };
   } finally {
     await app.close();
@@ -1383,6 +1385,8 @@ async function viaExpressRaw({ method, path, cookie }) {
     text: res.body,
     contentType: res.headers["content-type"],
     disposition: res.headers["content-disposition"],
+    cacheControl: res.headers["cache-control"],
+    nosniff: res.headers["x-content-type-options"],
   };
 }
 
@@ -1429,6 +1433,17 @@ describe("fastify and express forward downloads unparsed", () => {
       CSV,
     ],
     [
+      "download of a type that is not on the allow-list",
+      "/admin/auth-events/export",
+      download(200, "<p>x</p>", {
+        "content-type": "text/html; charset=utf-8",
+        "content-disposition": "inline",
+        "cache-control": "public, max-age=3600",
+      }),
+      "application/octet-stream",
+      "<p>x</p>",
+    ],
+    [
       "JSON error from a download route",
       "/admin/auth-events/export",
       download(403, '{"error":"step_up_required"}', {
@@ -1446,6 +1461,8 @@ describe("fastify and express forward downloads unparsed", () => {
     for (const result of [other, expressResult]) {
       expect(result.text).toBe(text);
       expect(result.contentType).toContain(contentType);
+      expect(result.cacheControl).toBe("no-store");
+      expect(result.nosniff).toBe("nosniff");
     }
     expect(other.status).toBe(expressResult.status);
     expect(other.disposition).toBe(expressResult.disposition);

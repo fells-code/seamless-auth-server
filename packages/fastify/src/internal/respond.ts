@@ -54,6 +54,10 @@ export function fastifyResponseAdapter(reply: FastifyReply): ResponseAdapter {
       reply.status(status).send(body);
     },
 
+    setHeader(name, value) {
+      reply.header(name, value);
+    },
+
     sendRaw(status, raw) {
       reply.status(status).headers(raw.headers);
 

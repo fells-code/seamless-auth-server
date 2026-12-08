@@ -51,6 +51,10 @@ export function expressResponseAdapter(res: Response): ResponseAdapter {
       res.status(status).json(body);
     },
 
+    setHeader(name, value) {
+      res.setHeader(name, value);
+    },
+
     sendRaw(status, raw) {
       res.status(status).set(raw.headers);
 
