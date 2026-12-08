@@ -3,7 +3,7 @@ import type { AdapterManifest } from "./adapterManifest.js";
 
 export const BUNDLED_ADAPTER_MANIFEST: AdapterManifest = {
   "schemaVersion": 1,
-  "apiVersion": "0.23.0",
+  "apiVersion": "0.24.3",
   "session": {
     "subject": "sub",
     "token": "token",
@@ -460,6 +460,11 @@ export const BUNDLED_ADAPTER_MANIFEST: AdapterManifest = {
     {
       "method": "GET",
       "path": "/internal/metrics/funnel",
+      "credential": "access"
+    },
+    {
+      "method": "GET",
+      "path": "/internal/metrics/lifetime",
       "credential": "access"
     },
     {
