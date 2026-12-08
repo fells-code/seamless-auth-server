@@ -185,7 +185,10 @@ export const seamlessConsoleProxy: FastifyPluginAsync<
       return;
     }
 
-    if (REDIRECT_STATUSES.has(response.status)) {
+    if (
+      response.type === "opaqueredirect" ||
+      REDIRECT_STATUSES.has(response.status)
+    ) {
       await response.body?.cancel().catch(() => undefined);
       reply.status(502).send({ error: "Console upstream redirected" });
       return;

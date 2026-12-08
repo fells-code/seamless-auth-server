@@ -253,35 +253,37 @@ describe("createAdapterManifestSource", () => {
     await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
   });
 
-  describe("over plain http", () => {
-    const originalEnv = process.env.NODE_ENV;
+  it.each([["0.23.0-rc.1"], ["0.23.0junk"], ["1".repeat(400) + ".0.0"]])(
+    "keeps the bundled copy for apiVersion %p",
+    async (apiVersion) => {
+      global.fetch = jest.fn(async () => Response.json({ ...manifest, apiVersion }));
+      const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
 
-    afterEach(() => {
-      process.env.NODE_ENV = originalEnv;
-    });
+      await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+    },
+  );
 
-    it("never fetches from a non-loopback host in production", async () => {
-      process.env.NODE_ENV = "production";
+  it.each([["http://auth.internal"], ["http://auth-api:5312"], ["http://api.localhost:5312"]])(
+    "never fetches over plain http from %s",
+    async (authServerUrl) => {
       global.fetch = jest.fn(async () => Response.json(manifest));
-      const source = createAdapterManifestSource({
-        authServerUrl: "http://auth.internal",
-      });
+      const source = createAdapterManifestSource({ authServerUrl });
 
       await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
       expect(global.fetch).not.toHaveBeenCalled();
-    });
+    },
+  );
 
-    it.each([
-      ["a loopback host in production", "http://localhost:5312", "production"],
-      ["any host outside production", "http://auth-api:5312", "development"],
-    ])("fetches from %s", async (_name, authServerUrl, env) => {
-      process.env.NODE_ENV = env;
+  it.each([["http://localhost:5312"], ["http://127.0.0.1:5312"], ["http://[::1]:5312"]])(
+    "fetches over plain http from loopback %s",
+    async (authServerUrl) => {
       global.fetch = jest.fn(async () => Response.json(manifest));
       const source = createAdapterManifestSource({ authServerUrl });
 
       await expect(source.get()).resolves.toEqual(manifest);
-    });
-  });
+    },
+  );
+
 
   it("never fetches when fetching is turned off", async () => {
     global.fetch = jest.fn();

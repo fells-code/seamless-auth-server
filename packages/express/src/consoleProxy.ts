@@ -137,7 +137,10 @@ export function createSeamlessConsoleProxy(
       return;
     }
 
-    if (REDIRECT_STATUSES.has(response.status)) {
+    if (
+      response.type === "opaqueredirect" ||
+      REDIRECT_STATUSES.has(response.status)
+    ) {
       await response.body?.cancel().catch(() => undefined);
       res.status(502).json({ error: "Console upstream redirected" });
       return;

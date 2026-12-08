@@ -146,9 +146,8 @@ of this package.
 - `createAdapterManifestSource({ authServerUrl, fetchManifest })` – fetches the manifest once,
   falling back to the copy bundled with this version (`fetchManifest: false` uses only that copy).
   The manifest is not signed, so it is taken only from `authServerUrl` itself (redirects are not
-  followed), only over https when `NODE_ENV` is `production` (plain http only to `localhost`,
-  `127.0.0.1` or `[::1]`), only up to 1 MiB, and only when its `apiVersion` is not older than the
-  bundled copy's. Set `fetchManifest: false` to pin route handling to the installed version
+  followed), only over https or as plain http from `localhost`, `127.0.0.1` or `[::1]`, only up to
+  1 MiB, and only when its `apiVersion` is a release (`x.y.z`) not older than the bundled copy's. Set `fetchManifest: false` to pin route handling to the installed version
 - `matchManifestRoute(manifest, method, path)` – finds the route and its path parameters
 - `handleManifestRoute(input, opts)` – proxies a matched route: sends the held token it names, stores
   the session it issues, clears what it clears, and keeps tokens out of cookie-transport bodies

@@ -217,8 +217,8 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * Whether the runtime manifest may be fetched from `authServerUrl`.
  *
  * The manifest is not signed, and a fetched one decides which held token each
- * route is sent with, so it is only taken over https, or over plain http from a
- * loopback host or outside production.
+ * route is sent with, so it is taken only over https, or over plain http from a
+ * loopback host. `NODE_ENV` is not consulted: many deployments never set it.
  */
 function mayFetchManifest(authServerUrl: string): boolean {
   let url: URL;
@@ -228,18 +228,16 @@ function mayFetchManifest(authServerUrl: string): boolean {
     return false;
   }
 
-  if (url.protocol === "https:") return true;
-  if (url.protocol !== "http:") return false;
-
   return (
-    LOOPBACK_HOSTS.has(url.hostname) ||
-    typeof process === "undefined" ||
-    process.env?.NODE_ENV !== "production"
+    url.protocol === "https:" ||
+    (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname))
   );
 }
 
+// Plain release versions only: a prerelease ranks below its release, so
+// counting "0.23.0-rc.1" as "0.23.0" would let it pass the floor.
 function versionParts(version: string): [number, number, number] | undefined {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version);
+  const match = /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})$/.exec(version);
   return match
     ? [Number(match[1]), Number(match[2]), Number(match[3])]
     : undefined;
@@ -269,9 +267,9 @@ function isAtLeastBundled(manifest: AdapterManifest): boolean {
  * A fetched manifest is kept for the life of the process.
  *
  * The fetched manifest is not signed. It is taken only from the configured
- * `authServerUrl` (redirects are not followed), only over https outside local
- * development, and only when its `apiVersion` is not older than the bundled
- * copy's.
+ * `authServerUrl` (redirects are not followed), only over https or from a
+ * loopback host, and only when its `apiVersion` is a release not older than the
+ * bundled copy's.
  */
 export function createAdapterManifestSource(
   opts: AdapterManifestSourceOptions,
@@ -282,7 +280,7 @@ export function createAdapterManifestSource(
 
   if (!mayFetchManifest(opts.authServerUrl)) {
     getSeamlessLogger().warn(
-      "[SeamlessAuth] The adapter manifest is fetched only over https in production. Using the bundled copy.",
+      "[SeamlessAuth] The adapter manifest is fetched only over https, or plain http from a loopback host. Using the bundled copy.",
     );
     return { get: async () => BUNDLED_ADAPTER_MANIFEST };
   }

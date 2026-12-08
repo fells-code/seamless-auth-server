@@ -181,7 +181,10 @@ export function createSeamlessConsoleProxy(
       return jsonError(502, "Console upstream unreachable");
     }
 
-    if (REDIRECT_STATUSES.has(response.status)) {
+    if (
+      response.type === "opaqueredirect" ||
+      REDIRECT_STATUSES.has(response.status)
+    ) {
       await response.body?.cancel().catch(() => undefined);
       return jsonError(502, "Console upstream redirected");
     }
