@@ -222,6 +222,69 @@ describe("createAdapterManifestSource", () => {
     await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
   });
 
+  it("keeps the bundled copy over a fetched manifest for an older API", async () => {
+    global.fetch = jest.fn(async () =>
+      Response.json({ ...BUNDLED_ADAPTER_MANIFEST, apiVersion: "0.1.0" }),
+    );
+    const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+    await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+  });
+
+  it("keeps the bundled copy when the fetched apiVersion is not a version", async () => {
+    global.fetch = jest.fn(async () =>
+      Response.json({ ...manifest, apiVersion: "latest" }),
+    );
+    const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+    await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+  });
+
+  it("refuses a manifest body over the size cap", async () => {
+    global.fetch = jest.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ ...manifest, padding: "x".repeat(1024 * 1024) }),
+          { headers: { "content-type": "application/json" } },
+        ),
+    );
+    const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+    await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+  });
+
+  it.each([["0.23.0-rc.1"], ["0.23.0junk"], ["1".repeat(400) + ".0.0"]])(
+    "keeps the bundled copy for apiVersion %p",
+    async (apiVersion) => {
+      global.fetch = jest.fn(async () => Response.json({ ...manifest, apiVersion }));
+      const source = createAdapterManifestSource({ authServerUrl: "https://auth.test" });
+
+      await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+    },
+  );
+
+  it.each([["http://auth.internal"], ["http://auth-api:5312"], ["http://api.localhost:5312"]])(
+    "never fetches over plain http from %s",
+    async (authServerUrl) => {
+      global.fetch = jest.fn(async () => Response.json(manifest));
+      const source = createAdapterManifestSource({ authServerUrl });
+
+      await expect(source.get()).resolves.toBe(BUNDLED_ADAPTER_MANIFEST);
+      expect(global.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([["http://localhost:5312"], ["http://127.0.0.1:5312"], ["http://[::1]:5312"]])(
+    "fetches over plain http from loopback %s",
+    async (authServerUrl) => {
+      global.fetch = jest.fn(async () => Response.json(manifest));
+      const source = createAdapterManifestSource({ authServerUrl });
+
+      await expect(source.get()).resolves.toEqual(manifest);
+    },
+  );
+
+
   it("never fetches when fetching is turned off", async () => {
     global.fetch = jest.fn();
     const source = createAdapterManifestSource({

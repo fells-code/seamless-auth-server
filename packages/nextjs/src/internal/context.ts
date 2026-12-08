@@ -1,6 +1,8 @@
 import { parse as parseCookieHeader } from "cookie";
 import {
   AUTH_TRANSPORT_HEADER,
+  BodyTooLargeError,
+  readCappedBytes,
   resolveAuthTransport,
   type AuthTransport,
 } from "@seamless-auth/core";
@@ -85,9 +87,14 @@ export async function readBody(request: Request): Promise<unknown> {
     throw new BodyError(413);
   }
 
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength > MAX_BODY_BYTES) {
-    throw new BodyError(413);
+  // Read with a running cap: a chunked body declares no length, and reading it
+  // whole first would buffer whatever the client sends.
+  let bytes: Uint8Array;
+  try {
+    bytes = await readCappedBytes(request.body, MAX_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) throw new BodyError(413);
+    throw error;
   }
 
   if (bytes.byteLength === 0) {

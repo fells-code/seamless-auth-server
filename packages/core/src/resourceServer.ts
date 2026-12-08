@@ -18,6 +18,7 @@ import {
   type PermissionRequirement,
   type UserPermissionClaims,
 } from "./permissions.js";
+import { readCappedResponse } from "./readCapped.js";
 import { extractBearerToken } from "./verifyAccessToken.js";
 
 /**
@@ -195,26 +196,22 @@ function trimTrailingSlashes(value: string) {
   return value.slice(0, end);
 }
 
-async function readCapped(response: Response, limit: number): Promise<string> {
-  const declared = Number(response.headers.get("content-length"));
-  if (declared > limit) throw new Error("discovery document too large");
-
-  const text = await response.text();
-  if (text.length > limit) throw new Error("discovery document too large");
-  return text;
-}
-
 async function discoverJwksUri(issuer: string): Promise<string> {
+  // Not followed: a redirect would let whoever answers for the issuer point
+  // discovery, and so the key set, somewhere else.
   const response = await fetch(
     `${trimTrailingSlashes(issuer)}/.well-known/openid-configuration`,
-    { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
+    { redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
   );
   if (response.status !== 200) {
+    await response.body?.cancel().catch(() => undefined);
     throw new Error(`discovery answered ${response.status}`);
   }
 
   const doc: unknown = JSON.parse(
-    await readCapped(response, MAX_DISCOVERY_BYTES),
+    new TextDecoder().decode(
+      await readCappedResponse(response, MAX_DISCOVERY_BYTES),
+    ),
   );
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
     throw new Error("discovery document is not an object");

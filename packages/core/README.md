@@ -144,12 +144,21 @@ lists that they have no handler of their own for, so a new API route works witho
 of this package.
 
 - `createAdapterManifestSource({ authServerUrl, fetchManifest })` – fetches the manifest once,
-  falling back to the copy bundled with this version (`fetchManifest: false` uses only that copy)
+  falling back to the copy bundled with this version (`fetchManifest: false` uses only that copy).
+  The manifest is not signed, so it is taken only from `authServerUrl` itself (redirects are not
+  followed), only over https or as plain http from `localhost`, `127.0.0.1` or `[::1]`, only up to
+  1 MiB, and only when its `apiVersion` is a release (`x.y.z`) not older than the bundled copy's. Set `fetchManifest: false` to pin route handling to the installed version
 - `matchManifestRoute(manifest, method, path)` – finds the route and its path parameters
 - `handleManifestRoute(input, opts)` – proxies a matched route: sends the held token it names, stores
   the session it issues, clears what it clears, and keeps tokens out of cookie-transport bodies
 - `parseAdapterManifest(...)` / `buildManifestPath(...)` – validation and upstream path building
 - `ensureCookies` takes optional `method` and `manifest`, and then loads the cookie the manifest names
+
+**Reading bounded bodies**
+
+- `readCappedBytes(stream, limit)` / `readCappedResponse(response, limit)` – read a body into memory,
+  cancelling the stream and throwing `BodyTooLargeError` once it passes `limit` bytes, whatever
+  `Content-Length` says
 
 **Auth flow handlers**
 

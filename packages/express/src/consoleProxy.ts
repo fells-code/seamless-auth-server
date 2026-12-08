@@ -1,4 +1,5 @@
 import express, { Request, Response, Router } from "express";
+import { readCappedResponse } from "@seamless-auth/core";
 
 export type SeamlessConsoleProxyOptions = {
   authServerUrl: string;
@@ -14,6 +15,13 @@ const FORWARDED_RESPONSE_HEADERS = [
   "x-frame-options",
   "x-content-type-options",
 ];
+
+// Not followed: the API serves the console with redirects off, so a redirect
+// means something else answered, and the app would serve its page on its own
+// origin. The size cap bounds what one request can make the app buffer; the
+// console's largest asset is well under it.
+const MAX_CONSOLE_BYTES = 10 * 1024 * 1024;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 // The console runs with an admin session on the app's origin, so it must not be
 // framed or sniffed even when the API leaves these off.
@@ -121,11 +129,31 @@ export function createSeamlessConsoleProxy(
     try {
       response = await fetch(upstream, {
         method: req.method,
+        redirect: "manual",
         signal: AbortSignal.timeout(10000),
       });
     } catch {
       res.status(502).json({ error: "Console upstream unreachable" });
       return;
+    }
+
+    if (
+      response.type === "opaqueredirect" ||
+      REDIRECT_STATUSES.has(response.status)
+    ) {
+      await response.body?.cancel().catch(() => undefined);
+      res.status(502).json({ error: "Console upstream redirected" });
+      return;
+    }
+
+    let body: Uint8Array | null = null;
+    if (req.method !== "HEAD" && response.body) {
+      try {
+        body = await readCappedResponse(response, MAX_CONSOLE_BYTES);
+      } catch {
+        res.status(502).json({ error: "Console upstream response refused" });
+        return;
+      }
     }
 
     for (const header of FORWARDED_RESPONSE_HEADERS) {
@@ -143,13 +171,12 @@ export function createSeamlessConsoleProxy(
 
     res.status(response.status);
 
-    if (req.method === "HEAD" || !response.body) {
+    if (!body) {
       res.end();
       return;
     }
 
-    const body = Buffer.from(await response.arrayBuffer());
-    res.end(body);
+    res.end(Buffer.from(body));
   });
 
   return r;

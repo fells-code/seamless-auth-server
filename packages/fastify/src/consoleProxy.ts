@@ -1,9 +1,17 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { readCappedResponse } from "@seamless-auth/core";
 
 export type SeamlessConsoleProxyOptions = {
   authServerUrl: string;
   basePath?: string;
 };
+
+// Not followed: the API serves the console with redirects off, so a redirect
+// means something else answered, and the app would serve its page on its own
+// origin. The size cap bounds what one request can make the app buffer; the
+// console's largest asset is well under it.
+const MAX_CONSOLE_BYTES = 10 * 1024 * 1024;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 const FORWARDED_RESPONSE_HEADERS = [
   "content-type",
@@ -169,11 +177,31 @@ export const seamlessConsoleProxy: FastifyPluginAsync<
     try {
       response = await fetch(upstream, {
         method: req.method,
+        redirect: "manual",
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
     } catch {
       reply.status(502).send({ error: "Console upstream unreachable" });
       return;
+    }
+
+    if (
+      response.type === "opaqueredirect" ||
+      REDIRECT_STATUSES.has(response.status)
+    ) {
+      await response.body?.cancel().catch(() => undefined);
+      reply.status(502).send({ error: "Console upstream redirected" });
+      return;
+    }
+
+    let body: Uint8Array | null = null;
+    if (req.method !== "HEAD" && response.body) {
+      try {
+        body = await readCappedResponse(response, MAX_CONSOLE_BYTES);
+      } catch {
+        reply.status(502).send({ error: "Console upstream response refused" });
+        return;
+      }
     }
 
     for (const header of FORWARDED_RESPONSE_HEADERS) {
@@ -191,12 +219,12 @@ export const seamlessConsoleProxy: FastifyPluginAsync<
 
     reply.status(response.status);
 
-    if (req.method === "HEAD" || !response.body) {
+    if (!body) {
       reply.send();
       return;
     }
 
-    reply.send(Buffer.from(await response.arrayBuffer()));
+    reply.send(Buffer.from(body));
   };
 
   for (const url of ["/", "/*"]) {
